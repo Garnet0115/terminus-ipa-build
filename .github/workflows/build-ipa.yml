@@ -16,9 +16,21 @@ permissions:
 
 jobs:
   build:
-    # iOS 27 deployment target needs the Xcode 27 runner image;
-    # macos-latest / macos-26 stop at Xcode 26.x.
-    runs-on: xcode-27
+    # Race two runner pools: xcode-27 (native iOS 27 SDK) and macos-26
+    # (Xcode 26.x, deployment target lowered to 26.0 at build time; the
+    # code uses no iOS 27-only APIs). macOS runner capacity is scarce,
+    # so whichever pool assigns a machine first produces the IPA.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: xcode-27
+            deployment_target: "27.0"
+            suffix: xcode27
+          - runner: macos-26
+            deployment_target: "26.0"
+            suffix: macos26
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
       - name: Show toolchain
@@ -46,6 +58,7 @@ jobs:
             -sdk iphoneos \
             -derivedDataPath "$GITHUB_WORKSPACE/build-terminus" \
             ARCHS=arm64e \
+            IPHONEOS_DEPLOYMENT_TARGET=${{ matrix.deployment_target }} \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             build
@@ -60,6 +73,7 @@ jobs:
             -sdk iphoneos \
             -derivedDataPath "$GITHUB_WORKSPACE/build-demo" \
             ARCHS=arm64e \
+            IPHONEOS_DEPLOYMENT_TARGET=${{ matrix.deployment_target }} \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             build
@@ -78,15 +92,15 @@ jobs:
             rm -rf Payload
           }
           package build-terminus/Build/Products/Release-iphoneos/Terminus.app \
-            "Terminus-unsigned-${UPSTREAM_COMMIT}.ipa"
+            "Terminus-unsigned-${UPSTREAM_COMMIT}-${{ matrix.suffix }}.ipa"
           package build-demo/Build/Products/Release-iphoneos/Demo.app \
-            "TerminusDemo-unsigned-${UPSTREAM_COMMIT}.ipa"
+            "TerminusDemo-unsigned-${UPSTREAM_COMMIT}-${{ matrix.suffix }}.ipa"
           ls -lh dist
           shasum -a 256 dist/*.ipa | tee dist/SHA256SUMS.txt
 
       - name: Upload IPAs
         uses: actions/upload-artifact@v4
         with:
-          name: terminus-unsigned-ipa-${{ env.UPSTREAM_COMMIT }}
+          name: terminus-unsigned-ipa-${{ env.UPSTREAM_COMMIT }}-${{ matrix.suffix }}
           path: dist/
           if-no-files-found: error
