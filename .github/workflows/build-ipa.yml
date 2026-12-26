@@ -56,7 +56,7 @@ jobs:
             -target Terminus \
             -configuration Release \
             -sdk iphoneos \
-            -derivedDataPath "$GITHUB_WORKSPACE/build-terminus" \
+            SYMROOT="$GITHUB_WORKSPACE/build-terminus" \
             ARCHS=arm64e \
             IPHONEOS_DEPLOYMENT_TARGET=${{ matrix.deployment_target }} \
             CODE_SIGNING_ALLOWED=NO \
@@ -71,7 +71,7 @@ jobs:
             -target Demo \
             -configuration Release \
             -sdk iphoneos \
-            -derivedDataPath "$GITHUB_WORKSPACE/build-demo" \
+            SYMROOT="$GITHUB_WORKSPACE/build-demo" \
             ARCHS=arm64e \
             IPHONEOS_DEPLOYMENT_TARGET=${{ matrix.deployment_target }} \
             CODE_SIGNING_ALLOWED=NO \
@@ -91,9 +91,9 @@ jobs:
             zip -qry "dist/$ipa_name" Payload
             rm -rf Payload
           }
-          package build-terminus/Build/Products/Release-iphoneos/Terminus.app \
+          package build-terminus/Release-iphoneos/Terminus.app \
             "Terminus-unsigned-${UPSTREAM_COMMIT}-${{ matrix.suffix }}.ipa"
-          package build-demo/Build/Products/Release-iphoneos/Demo.app \
+          package build-demo/Release-iphoneos/Demo.app \
             "TerminusDemo-unsigned-${UPSTREAM_COMMIT}-${{ matrix.suffix }}.ipa"
           ls -lh dist
           shasum -a 256 dist/*.ipa | tee dist/SHA256SUMS.txt
